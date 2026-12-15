@@ -1,7 +1,7 @@
 name: outpost-control-recommended
 display-name: Outpost Control Recommended
 author: Monsterfish
-version: 1.0.1
+version: 1.0.23
 type: plugin
 game:
 - SHC==1.41
