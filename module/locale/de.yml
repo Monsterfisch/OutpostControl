@@ -16,6 +16,8 @@ growth_enabled_tooltip: Stelle auf der Seite „Angreifer“ des Außenpostens �
 jobs_group: Außenposten-Wellen
 jobs_enabled: Außenposten-Wellen getrennte Aufgaben geben
 jobs_enabled_tooltip: Truppen teilen sich nach Rolle in Gruppen auf, solange sie dem Außenposten unterstehen.
+jobs_knights_raid: "Außenposten-Ritter plündern"
+jobs_knights_raid_tooltip: "Braucht getrennte Aufgaben für Außenposten-Wellen. Ritter greifen erreichbare feindliche Einheiten an und Gebäude nur, wenn es keine gibt, aber keine Mauern, Tore oder Türme. Ein Teil kommt zuerst von der Seite. Ist nichts erreichbar, umkreisen sie die Burg, bis es etwas gibt."
 siege_enabled: Belagerungsgeräte von Außenposten feuern unterwegs
 siege_enabled_tooltip: Belagerungsgeräte von Außenposten können unterwegs anhalten, um Ziele zu beschießen.
 retarget_enabled: Außenposten-Wellen greifen den nächsten Gegner an
@@ -32,3 +34,9 @@ map_editor: Karteneditor
 cat_allies_outposts: Verbündete und Außenposten
 cat_outpost_guards: Außenposten-Wachen
 cat_outposts: Außenposten
+siege_mixed: "Belagerungswaffen ziehen mit anderen Wellen"
+siege_mixed_tooltip: "Schickt ein Außenposten Belagerungswaffen und andere Truppen, kommen die Waffen nicht mehr in eigenen Wellen: nach je 8 Truppen einer Welle folgt eine Waffe (mit ihren Ingenieuren) und belegt 4 Plätze der Wellengröße. Ein Außenposten, der nur Belagerungswaffen schickt, behält das Tempo des Spiels."
+jobs_archers_advance: "Außenposten-Schützen rücken vor"
+jobs_archers_advance_tooltip: "Braucht getrennte Aufgaben für Außenposten-Wellen. Bogen-, Armbrustschützen und Schleuderer gehen in Reichweite des nächsten feindlichen Soldaten, zu dem es einen Weg gibt, auch in eine offene Burg, und schießen auf alles in Reichweite. Aus: Sie warten in Bogenreichweite vor der nächsten Mauer oder dem nächsten Gebäude."
+siege_empty_leave: "Belagerungswaffen von Außenposten ohne Steine verschwinden"
+siege_empty_leave_tooltip: "Ein Katapult oder Tribok eines Außenpostens, das seinen letzten Stein geworfen hat, verschwindet nach etwa 30 Sekunden samt Mannschaft, außer der Besitzer hat Stein zum Nachladen. Sonst bleiben leere Waffen auf dem Schlachtfeld stehen und jede Welle bringt weitere."

@@ -32,8 +32,20 @@ config-sparse:
           variation:
             contents:
               suggested-value: 20
+          knights_raid:
+            contents:
+              suggested-value: true
+          archers_advance:
+            contents:
+              suggested-value: true
         siege:
           enabled:
+            contents:
+              suggested-value: true
+          mixed:
+            contents:
+              suggested-value: true
+          empty_leave:
             contents:
               suggested-value: true
         retarget:

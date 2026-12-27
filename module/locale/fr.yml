@@ -16,6 +16,8 @@ growth_enabled_tooltip: Dans la page Attaquants de l’avant-poste, réglez Croi
 jobs_group: Vagues d’avant-poste
 jobs_enabled: Attribuer des rôles distincts aux vagues d’avant-poste
 jobs_enabled_tooltip: Les troupes se répartissent en groupes par rôle tant qu’elles restent sous contrôle de l’avant-poste.
+jobs_knights_raid: "Les chevaliers d’avant-poste pillent"
+jobs_knights_raid_tooltip: "Nécessite des rôles distincts pour les vagues. Les chevaliers attaquent les troupes et bâtiments ennemis accessibles, mais pas les murs, portes ni tours. Si rien n’est accessible, ils tournent autour du château. Les unités passent avant les bâtiments."
 siege_enabled: Les engins de siège d’avant-poste tirent en chemin
 siege_enabled_tooltip: Les engins de siège d’avant-poste peuvent s’arrêter pour tirer sur des cibles en chemin.
 retarget_enabled: Les vagues d’avant-poste attaquent l’adversaire suivant
@@ -32,3 +34,9 @@ map_editor: Éditeur de cartes
 cat_allies_outposts: Alliés et avant-postes
 cat_outpost_guards: Gardes d'avant-poste
 cat_outposts: Avant-postes
+siege_mixed: "Siege engines join other troops' waves"
+siege_mixed_tooltip: "When an outpost sends siege engines and other troops, the engines no longer come in waves of their own: one engine (with its engineers) follows every 8 troops of a wave and takes up 4 places of the wave's size. An outpost that sends only siege engines keeps the game's own pace."
+jobs_archers_advance: "Les archers d’avant-poste avancent"
+jobs_archers_advance_tooltip: "Nécessite des rôles distincts pour les vagues. Les tireurs s’approchent à portée du soldat ennemi accessible le plus proche, même dans un château ouvert, et tirent."
+siege_empty_leave: "Les engins des avant-postes sans pierres disparaissent"
+siege_empty_leave_tooltip: "Une catapulte ou un trébuchet d'avant-poste qui a lancé sa dernière pierre disparaît avec ses servants après environ 30 secondes, sauf si son propriétaire a de la pierre pour le recharger. Sinon, les engins vides restent sur le champ de bataille et chaque vague en ajoute."

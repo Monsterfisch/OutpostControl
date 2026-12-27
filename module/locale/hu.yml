@@ -16,6 +16,8 @@ growth_enabled_tooltip: Az előőrs Támadók lapján a Növekedés értékkel a
 jobs_group: Előőrs-hullámok
 jobs_enabled: Külön feladatok az előőrs-hullámoknak
 jobs_enabled_tooltip: A csapatok szerepkör szerint csoportokra oszlanak, amíg az előőrs irányítása alatt állnak.
+jobs_knights_raid: "Az előőrsök lovagjai portyáznak"
+jobs_knights_raid_tooltip: "Külön feladatokat igényel az előőrs-hullámoknak. A lovagok az elérhető ellenséges csapatokat és épületeket támadják, falakat, kapukat és tornyokat nem. Ha semmi sem érhető el, körbelovagolják a várat. Az egységek előbbre valók az épületeknél."
 siege_enabled: Az előőrs ostromgépei útközben is lőnek
 siege_enabled_tooltip: Az előőrs ostromgépei megállhatnak útközben célpontokra lőni.
 retarget_enabled: Az előőrs-hullámok a következő ellenfelet támadják
@@ -32,3 +34,9 @@ map_editor: Térképszerkesztő
 cat_allies_outposts: Szövetségesek és előőrsök
 cat_outpost_guards: Előőrsök őrsége
 cat_outposts: Előőrsök
+siege_mixed: "Siege engines join other troops' waves"
+siege_mixed_tooltip: "When an outpost sends siege engines and other troops, the engines no longer come in waves of their own: one engine (with its engineers) follows every 8 troops of a wave and takes up 4 places of the wave's size. An outpost that sends only siege engines keeps the game's own pace."
+jobs_archers_advance: "Az előőrsök íjászai előrenyomulnak"
+jobs_archers_advance_tooltip: "Külön feladatokat igényel az előőrs-hullámoknak. A lövészek lőtávolságba mennek a legközelebbi elérhető ellenséges katonához, nyitott várba is, és lőnek."
+siege_empty_leave: "A kő nélküli előőrs-ostromgépek eltűnnek"
+siege_empty_leave_tooltip: "Az előőrs katapultja vagy trebuchet-je, amely az utolsó kövét is elhajította, körülbelül 30 másodperc után a legénységével együtt eltűnik, kivéve ha a tulajdonosának van köve az újratöltéshez. Különben az üres gépek a csatatéren maradnak, és minden hullám továbbiakat hoz."

@@ -47,10 +47,11 @@ K.JOB_NONE, K.JOB_ENGAGE, K.JOB_BUILDINGS, K.JOB_MOAT, K.JOB_WALLS, K.JOB_LORD, 
 K.JOB_SIEGE = 7
 K.JOB_OVERWATCH, K.JOB_ESCORT, K.JOB_FLANK = 8, 9, 10
 K.JOB_UNSPLIT_RANGED = 11
-K.JOB_LAST = K.JOB_UNSPLIT_RANGED
+K.JOB_RAID, K.JOB_ENGINE_WAIT = 12, 13    -- 13: engines standing apart until their wave leaves
+K.JOB_LAST = K.JOB_ENGINE_WAIT
 K.JOB_NAMES = { [0] = "as the game does", "fight troops", "attack buildings", "fill the moat",
   "attack walls and gates", "hunt the lord", "ride round the castle", "shoot on the way", "overwatch",
-  "escort", "flank", "defend with ranged troops" }
+  "escort", "flank", "defend with ranged troops", "raid", "wait for their wave" }
 K.ANCHOR_PRIORITY = { [K.JOB_SIEGE] = 3, [K.JOB_WALLS] = 2, [K.JOB_MOAT] = 1 }
 
 -- Siege engines an outpost sends (catapults, and fire ballistas at an Arabian one; trebuchets
@@ -91,8 +92,8 @@ K.DEFAULTS = {
   defenders = { enabled = false, walls = false, knights = false },
   waves = { exact = false, interval = false },
   growth = { enabled = false },
-  jobs = { enabled = false, variation = 0 },
-  siege = { enabled = false },
+  jobs = { enabled = false, variation = 0, knights_raid = true, archers_advance = true },
+  siege = { enabled = false, mixed = true, empty_leave = true },
   join = { enabled = false },
   retarget = { enabled = false },
   diagnostics = { log = false },
@@ -136,6 +137,15 @@ K.KIND_STRIDE, K.KIND_BASE, K.KIND_RANGE, K.KINDS = 0x34, 8, 0xC, 16
 K.AOB_WAVE_SIZE = "66 8B 81 ? ? ? ? 66 05 01 00 66 C7 86 ? ? ? ? ? 00 66 03 97 ? ? ? ? 66 0F AF D0 66 89 91"
 K.WAVE_SIZE_AT, K.WAVE_SIZE_SIZE = 0x1F, 7
 K.WAVE_SIZE_KINDS = { 0x14, { 0x66, 0x03, 0x97 } }
+-- Siege engines mixed into other waves: one after every MIX_EVERY troops, worth COUNT_AS of
+-- the wave's size. The kind rolled for a new wave (imul / cmp outpost type / add 8 Arabian):
+K.AOB_MIX_KIND = "69 C0 2C 03 00 00 66 83 B8 ? ? ? ? 6B 75 08 66 83 80 ? ? ? ? 08 0F BF 90 ? ? ? ? 0F BF B8 ? ? ? ? 52 B9"
+K.MIX_KIND_AT, K.MIX_KIND_SIZE, K.MIX_KIND_FIELD = 0x18, 7, 0x13
+K.KIND_FIELD = 0x30C
+-- ... and each step of a forming wave (test edx,edx / mov [esp+0x28],0 / jle).
+K.AOB_MIX_SPAWN = "A1 ? ? ? ? 85 C0 74 1D 83 F8 63 74 18 8B 81 ? ? ? ? 03 81 ? ? ? ? 3B 05 ? ? ? ? 0F 8D ? ? ? ? 85 D2 C7 44 24 28 00 00 00 00 0F 8E"
+K.MIX_SPAWN_AT, K.MIX_SPAWN_SIZE = 0x26, 10
+K.MIX_EVERY, K.COUNT_AS, K.KIND_TYPES = 8, 4, 0x10
 K.WAVE_START_AT, K.WAVE_START_SIZE = 4, 8  -- from the end of the guard slots: test ebp,ebp / jne
 K.KNOB_W, K.KNOB_ABOVE, K.KNOB_H = 15, 5, 36
 
@@ -203,6 +213,24 @@ K.SCOPE_X = 148
 
 K.PATROL_RADIUS = 25          -- tiles round the lord
 K.PATROL_ARRIVED = 4
+-- Raiding knights: enemy troops this near come first; how many buildings are tried for a way
+-- there; how often the same target is ordered before it is left alone; where they circle when
+-- nothing can be reached.
+K.RAID_NEAR, K.RAID_TRIES, K.RAID_REPEATS, K.RAID_RADIUS = 15, 80, 5, 35
+-- Advancing archers: who counts as a soldier; ticks the list of soldiers stays; ways in tried;
+-- decisions a troop waits in range of the same soldier before it is ordered to attack him.
+K.SOLDIER = { [37] = true, [55] = true }
+for kind = 22, 30 do K.SOLDIER[kind] = true end
+for kind = 70, 76 do K.SOLDIER[kind] = true end
+K.SOLDIERS_REFRESH, K.ADVANCE_TRIES, K.ADVANCE_HOLD = 40, 8, 4
+-- Raiding knights look for units again this often while they tear down a building, and leave out a
+-- target they got nowhere with for this long; how many units are tried for a way to them.
+K.RAID_LOOK, K.RAID_SKIP, K.RAID_UNIT_TRIES = 80, 60 * 40, 400
+K.NOT_RAIDED = { [67] = true, [68] = true }   -- killing pits, pitch ditches
+-- calculateUnitMovementSpeed: cmp word [esi+selectable],0 / jne: whether a unit takes the pace of
+-- the slowest in its troop. Its own pace is +0x0A, the test of the troop +0x1A.
+K.AOB_OWN_PACE = "66 83 BE ? ? ? ? 00 75 10 66 8B 96 ? ? ? ? 66 89 96 ? ? ? ? EB"
+K.OWN_PACE_AT, K.TROOP_PACE_AT, K.OWN_PACE_SIZE = 0x0A, 0x1A, 8
 K.FLANK_MISSES = 3           -- failed moves before a flank turns inward
 K.WAIT = { [K.JOB_MOAT] = 3, [K.JOB_WALLS] = 3, [K.JOB_LORD] = 2, [K.JOB_PATROL] = 10 }
 
@@ -302,6 +330,10 @@ K.BUTTON_DRAW_CHOICE = { 0x1A, { 0xC7, 0x05 } }
 K.AOB_MENU_ITEM = "8B 56 10 8B 46 4C 8B 4E 0C 52 8B 50 08 03 56 08 8B 40 04 03 46 04 51 52 50 B9 ? ? ? ? E8"
 K.MENU_ITEM_MOUSE = { 0x19, { 0xB9 } }
 K.MOUSE_X, K.MOUSE_Y, K.LEFT_CLICK, K.LEFT_HELD = 0x10, 0x14, 0x34, 0x40
+-- MenuItemActionHandler_InGameMenu_ViewToKeeps: a wheel notch (mouse event 7 down, 8 up) jumps
+-- the view to the keeps; its cmp [mouse event],7 reads the event at +0x43.
+K.AOB_VIEW_TO_KEEPS = "51 55 83 CD FF 39 2D ? ? ? ? 0F 85 ? ? ? ? 53 FF 15 ? ? ? ? 8B C8 2B 0D ? ? ? ? 89 44 24 08 81 F9 E8 03 00 00"
+K.WHEEL_EVENT_AT, K.WHEEL_EVENT = 0x43, 0x58
 -- ToolbarButtonPressed (found 0x1B in, improved-tunnelers jumps over its start): the click sound.
 K.AOB_TOOLBAR = "A1 ? ? ? ? 8B C8 69 C9 F4 39 00 00 39 99 ? ? ? ? 74 18 39 1D ?"
 K.TOOLBAR_PATTERN_OFFSET = 0x1B
@@ -344,6 +376,8 @@ K.BALLISTA_IDLE_DELAY = { 0xC3, { 0x8B, 0x86 } }  -- native idle countdown befor
 K.AOB_TICKS = "8B 8F 98 09 00 00 8B 15 ? ? ? ?"
 K.TICKS_OPERAND = 8
 K.OUTPOST_BEHAVIOUR = 0x32        -- every unit an outpost spawns
+K.EMPTY_TICKS = 30 * 40           -- an empty engine is given up after 30 s at normal speed
+K.ENGINEER = 30
 K.SIEGE_EVERY = 15                -- check each engine every 16 ticks (0.4 s at normal speed)
 K.STATE_MOVING = 0x65
 K.STATE_WALKING = 1               -- siege engines walk in state 1 as well as 0x65
@@ -389,10 +423,10 @@ K.SIZE_ITEM_FROM_GROUP = 9    -- group header, eight buttons, then the size slid
 local U = { STRIDE = 0x490, STATE = 0x8C, TYPE = 0x8E, OWNER = 0x96, UID = 0x98, X = 0xC4, Y = 0xC6,
   TILE = 0xD4, DYING = 0x2A0, CLIMB = 0x360, ACTION = 0x2C0, TRIBE = 0x2D8, TRIBE_UID = 0x2E4, TARGET_BUILDING = 0x336,
   SHOOT_UNIT = 0x344, TARGETING = 0x39C, SHOOT_BEFORE_STOP = 0x3D8, TARGET_UNIT = 0x39E, TARGET_UID = 0x3A0, WALL_X = 0x3E8, WALL_Y = 0x3EA, BEHAVIOUR = 0x42A,
-  IDLE_DELAY = 0x3BC, STATE_OFFSET = 0x614 }
+  IDLE_DELAY = 0x3BC, STONES = 0x362, CREW = 0x314, CREW_UIDS = 0x31C, STATE_OFFSET = 0x614 }
 local T = { OWNER = 0x2C, UID = 0x34, STATE = 0x40, SIZE = 0x5C }
 local B = { STRIDE = 0x32C, STATE = 0xD0, TYPE = 0xD2, OWNER = 0xD6, UID = 0xD8, X = 0xEE, Y = 0xF0,
-  SIZE = 0xF8, HEALTH = 0x10C, TRIBE_UID = 0x304, MASK = 0x300 }
+  SIZE = 0xF8, HEALTH = 0x10C, TRIBE_UID = 0x304, MASK = 0x300, TRIBE = 0x302 }
 local P = { STRIDE = 0x39F4, CAMP = 0x1D8, LORD = 0x21F8, LORD_UID = 0x21FC, AI_TYPE = 0x2300,
   TRIBE_IDS = 0x310C, TRIBE_UIDS = 0x329C }
 K.LORD_TYPE = 55
@@ -499,6 +533,7 @@ local F = {}             -- the game's functions, exposed to lua
 local O = {}             -- options
 local siegeCache = {}
 local siegeRetries = {}
+local emptySince = {}        -- unit -> { uid, tick } since when an engine has had no stones
 local orders = {}        -- per troop id: what this module last told it
 local waveOf = {}         -- per troop id: UID and shared launch state
 local guardTroops = {}   -- per outpost and stance group: the guards' troop (id, uid)
@@ -602,6 +637,108 @@ local function joinArmy(t, owner)
   diag("player %d wave (troop %d): %d units to the attack army, %d stay", owner, t, joined, kept)
 end
 
+-- The outpost whose wave is still gathering in troop t.
+local function gatheringAt(t)
+  local uid = rd32(tribe(t) + T.UID)
+  for id = 1, K.MAX_BUILDINGS - 1 do
+    local b = building(id)
+    if rd16(b + B.TRIBE) == t and rd16(b + B.STATE) ~= 0 and rd32(b + B.TRIBE_UID) == uid
+        and (rd16(b + B.TYPE) == K.OUTPOST_ARAB or rd16(b + B.TYPE) == K.OUTPOST_EURO) then
+      return id
+    end
+  end
+end
+
+-- An engine made for a mixed wave stands in a troop of its own from the start, so the wave never
+-- takes the engine's pace. The wave's size drops by the one that left.
+local engineTroops = {}      -- outpost -> { id, uid } of the engines waiting for its wave
+
+local function waits(e)
+  return e ~= nil and rd16(tribe(e.id) + T.STATE) == 2 and rd32(tribe(e.id) + T.UID) == e.uid
+    and (rd8(G.jobs + e.id) & 0xFF) == K.JOB_ENGINE_WAIT and rd32(G.jobUids + e.id * 4) == e.uid
+end
+
+local function separateEngine(id)
+  local u = unit(id)
+  local t = rd16(u + U.TRIBE)
+  if t <= 0 or t >= K.MAX_TRIBES or rd8(G.jobs + t) ~= 0 then return end
+  local mixed = false
+  for index = 0, rd16(tribe(t) + T.SIZE) - 1 do
+    local other = F.lead(G.tribesThis, t, index)
+    if other and other > 0 and not K.SIEGE[rd16(unit(other) + U.TYPE)] then
+      mixed = true
+      break
+    end
+  end
+  if not mixed then return end
+  local outpost = gatheringAt(t)
+  if not outpost then return end
+  local e = engineTroops[outpost]
+  if waits(e) and rd32(tribe(e.id) + T.OWNER) == rd16(u + U.OWNER) then
+    F.removeFromTribe(G.tribesThis, id, t)
+    F.addToTribe(G.tribesThis, id, e.id)
+  else
+    local new = newTribe(rd16(u + U.OWNER), { id }, t, rd16(tribe(t) + G.tribeKind))
+    if not new then return end
+    setJob(new, K.JOB_ENGINE_WAIT)
+    engineTroops[outpost] = { id = new, uid = rd32(tribe(new) + T.UID) }
+  end
+  local size = building(outpost) + K.WAVE_FIELD
+  wr16(size, math.max(1, rd16(size) - 1))
+  diag("outpost %d: siege engine %d waits apart from its wave", outpost, id)
+end
+
+-- The waiting engine troops of an owner whose nearest outpost of his is this one. Found by place,
+-- because a loaded game only knows that they wait.
+local function waitingEngines(owner, outpost)
+  local posts, found = {}, {}
+  for t = 1, K.MAX_TRIBES - 1 do
+    local tb = tribe(t)
+    if (rd8(G.jobs + t) & 0xFF) == K.JOB_ENGINE_WAIT and rd16(tb + T.STATE) == 2
+        and rd32(tb + T.OWNER) == owner and rd32(tb + T.UID) == rd32(G.jobUids + t * 4) then
+      if #posts == 0 then
+        for id = 1, K.MAX_BUILDINGS - 1 do
+          local b = building(id)
+          local kind = rd16(b + B.TYPE)
+          if rd16(b + B.STATE) ~= 0 and rd16(b + B.OWNER) == owner
+              and (kind == K.OUTPOST_ARAB or kind == K.OUTPOST_EURO) then
+            posts[#posts + 1] = { id = id, x = rd16(b + B.X), y = rd16(b + B.Y) }
+          end
+        end
+      end
+      local lead = F.lead(G.tribesThis, t, 0)
+      if lead and lead > 0 then
+        local x, y = rd16(unit(lead) + U.X), rd16(unit(lead) + U.Y)
+        local nearest, best
+        for _, post in ipairs(posts) do
+          local d = (post.x - x) ^ 2 + (post.y - y) ^ 2
+          if not best or d < best then nearest, best = post.id, d end
+        end
+        if nearest == outpost then found[#found + 1] = t end
+      end
+    end
+  end
+  return found
+end
+
+-- A waiting engine whose owner has no outpost left goes to war on its own (looked at now and then).
+local function releaseEngine(id)
+  local t = rd16(unit(id) + U.TRIBE)
+  if t <= 0 or t >= K.MAX_TRIBES or (rd8(G.jobs + t) & 0xFF) ~= K.JOB_ENGINE_WAIT then return end
+  if not G.ticks or (rd32(G.ticks) + id * 16) & 0x7FF >= 16 then return end
+  local owner = rd16(unit(id) + U.OWNER)
+  for index = 1, K.MAX_BUILDINGS - 1 do
+    local b = building(index)
+    local kind = rd16(b + B.TYPE)
+    if rd16(b + B.STATE) ~= 0 and rd16(b + B.OWNER) == owner
+        and (kind == K.OUTPOST_EURO or kind == K.OUTPOST_ARAB) then
+      return
+    end
+  end
+  F.register(G.aiState, t, rd32(tribe(t) + T.UID))
+  setJob(t, K.JOB_SIEGE)
+end
+
 local function waveRoll(outpost, uid, counter)
   local value = (outpost * 0x9E3779B1 ~ uid ~ counter * 0x85EBCA77) & 0xFFFFFFFF
   value = ((value ~ (value >> 16)) * 0x7FEB352D) & 0xFFFFFFFF
@@ -622,6 +759,20 @@ local function onLaunch()
     local seed = waveRoll(id, rd32(tb + T.UID), rd16(b + K.WAVES_FIELD))
     wave = { x = rd16(b + B.X), y = rd16(b + B.Y), seed = seed, rank = 0,
       shift = variation >= 10 and seed % 3 - 1 or 0, side = (variation >= 10 and seed or id) % 2 * 2 - 1 }
+  end
+
+  if O.siege and O.mixed then
+    for _, id in ipairs(waitingEngines(owner, rd32(G.current))) do
+      local uid = rd32(tribe(id) + T.UID)
+      F.register(ai, id, uid)
+      setJob(id, K.JOB_SIEGE)
+      if wave then
+        waveOf[id] = { uid = uid, wave = wave }
+        wave.rank, wave.anchor, wave.anchorUid = K.ANCHOR_PRIORITY[K.JOB_SIEGE], id, uid
+      end
+      diag("player %d wave (troop %d): %d siege engines follow (troop %d)", owner, t, rd16(tribe(id) + T.SIZE), id)
+    end
+    engineTroops[rd32(G.current)] = nil
   end
 
   if O.join then joinArmy(t, owner) end
@@ -1163,6 +1314,42 @@ local function holdSiegeCheck(id, u, hold)
   end
 end
 
+-- Catapults and trebuchets carry their stones; the others never run out.
+local function outOfStones(u)
+  local kind = rd16(u + U.TYPE)
+  return (kind == 39 or kind == 40) and rd16(u + U.STONES) <= 0
+end
+
+-- An outpost engine without stones that its owner doesn't refill is given up with its crew after
+-- EMPTY_TICKS, the way the game removes a unit (state 3). Without this they stood where they
+-- threw their last stone and every wave added more.
+local function giveUpEmpty(id, u)
+  if not O.emptyLeave or not G.ticks or not G.unitCapacity then return false end
+  if not outOfStones(u) or rd16(u + U.STATE) ~= 2 or rd16(u + U.DYING) ~= 0
+      or rd16(u + U.BEHAVIOUR) ~= K.OUTPOST_BEHAVIOUR then
+    emptySince[id] = nil
+    return false
+  end
+  local now, uid = rd32(G.ticks), rd32(u + U.UID)
+  local since = emptySince[id]
+  if not since or since.uid ~= uid or now < since.tick then
+    emptySince[id] = { uid = uid, tick = now }
+    return false
+  end
+  if now - since.tick < K.EMPTY_TICKS then return false end
+  emptySince[id] = nil
+  for slot = 0, 3 do
+    local man = rd16(u + U.CREW + slot * 2)
+    if man > 0 and man < G.unitCapacity and rd16(unit(man) + U.TYPE) == K.ENGINEER
+        and rd16(unit(man) + U.STATE) == 2 and rd32(unit(man) + U.UID) == rd32(u + U.CREW_UIDS + slot * 4) then
+      wr16(unit(man) + U.STATE, 3)
+    end
+  end
+  wr16(u + U.STATE, 3)
+  diag("%s %d is out of stones and given up", K.SIEGE[rd16(u + U.TYPE)], id)
+  return true
+end
+
 -- Stop an outpost engine when its native shooting code can acquire a target.
 local function shootIfInRange(id)
   local u = unit(id)
@@ -1170,6 +1357,7 @@ local function shootIfInRange(id)
   if not K.SIEGE[kind] or rd16(u + U.STATE) ~= 2 or rd16(u + U.BEHAVIOUR) ~= K.OUTPOST_BEHAVIOUR then
     return false
   end
+  if outOfStones(u) then return false end
   local owner = rd16(u + U.OWNER)
   local foes = enemies(owner)
   if K.SIEGE[kind] == "ballista" then
@@ -1274,19 +1462,41 @@ end
 -- An outpost siege engine standing, walking (state 1 or 0x65), or creeping forward in the AI's
 -- siege steps (asm hands it over every 16 ticks).
 local function onSiegeUnit()
-  shootIfInRange(rd32(G.siegeUnit))
+  local id = rd32(G.siegeUnit)
+  if O.mixed and rd16(unit(id) + U.STATE) == 2 and rd16(unit(id) + U.BEHAVIOUR) == K.OUTPOST_BEHAVIOUR then
+    separateEngine(id)
+    releaseEngine(id)
+  end
+  if giveUpEmpty(id, unit(id)) then return end
+  shootIfInRange(id)
 end
 
-local function moveToward(t, x, y, tx, ty, standoff)
+-- A step towards a target: the free spot `standoff` tiles from it on the straight line, or, when
+-- rocks or buildings are in the way there, the closest one beside, nearer or further. `side` moves
+-- the wanted spot sideways, so troops with the same target don't all stop on one tile.
+K.STEP_BACK = { 0, 4, -4, 8, -8, 14 }
+K.STEP_SIDE = { 0, 2, -2, 5, -5, 9, -9, 14, -14, 20, -20 }
+local function moveToward(t, x, y, tx, ty, standoff, side)
   local d = math.sqrt(squared(x, y, tx, ty))
   if d <= standoff then return end
-  local scale = standoff / d
-  local px = math.floor(tx + (x - tx) * scale + 0.5)
-  local py = math.floor(ty + (y - ty) * scale + 0.5)
-  for _, step in ipairs({ 0, 2, -2 }) do
-    if freeSpot(t, px + step, py - step) then
-      F.command(G.tribesThis, t, px + step, py - step, 1)
-      return true
+  local dx, dy = (x - tx) / d, (y - ty) / d
+  for _, back in ipairs(K.STEP_BACK) do
+    local reach = standoff + back
+    if back == 0 or (reach >= 1 and reach <= d - 2) then
+      for _, lateral in ipairs(K.STEP_SIDE) do
+        local along, across = reach, (reach >= 10 and side or 0) + lateral
+        if reach >= 10 then
+          -- keep the distance to the target: round it rather than straight sideways
+          local scale = reach / math.sqrt(along * along + across * across)
+          along, across = along * scale, across * scale
+        end
+        local px = math.floor(tx + dx * along - dy * across + 0.5)
+        local py = math.floor(ty + dy * along + dx * across + 0.5)
+        if (px ~= x or py ~= y) and freeSpot(t, px, py) then
+          F.command(G.tribesThis, t, px, py, 1)
+          return true
+        end
+      end
     end
   end
 end
@@ -1294,12 +1504,13 @@ end
 -- Advance toward a reachable firing position on the near side of a fortification.
 local function siegeOrders(t, lead, target, focus)
   local size = rd16(tribe(t) + T.SIZE)
-  local holding = false
+  local holding, loaded = false, false
   for index = 0, size - 1 do
     local id = F.lead(G.tribesThis, t, index)
+    if id and id > 0 and not outOfStones(unit(id)) then loaded = true end
     if id and id > 0 and (K.SHOOTING[rd16(unit(id) + U.ACTION)] or shootIfInRange(id)) then holding = true end
   end
-  if holding or target < 1 or target > 8 then return end
+  if holding or not loaded or target < 1 or target > 8 then return end
 
   local u = unit(lead)
   local kind = rd16(u + U.TYPE)
@@ -1320,7 +1531,8 @@ local function siegeOrders(t, lead, target, focus)
   end
   if not nearest or d2 == 0 then return end
 
-  moveToward(t, x, y, nearest.x, nearest.y, math.min(siegeRange(kind) * 0.8, math.sqrt(d2) * 0.7))
+  moveToward(t, x, y, nearest.x, nearest.y, math.min(siegeRange(kind) * 0.8, math.sqrt(d2) * 0.7),
+    (t * 5 % 9 - 4) * 2)
 end
 
 local function rangedRange(kind)
@@ -1481,12 +1693,171 @@ local function attackBuilding(ai, t, owner, x, y)
   return false
 end
 
+-- Raiding knights: the nearest enemy units, else any unit of the target they can ride to, and
+-- only without one the nearest building. Walls, gates and towers are never targets.
+local function skipped(S, uid)
+  local till = S.skip[uid]
+  if till and till ~= true and rd32(G.ticks) >= till then S.skip[uid], till = nil, nil end
+  return till ~= nil
+end
+
+local function raidUnit(ai, t, owner, target, x, y, near, S)
+  local foes = near and enemies(owner) or { [target] = true }
+  local found = {}
+  for id = 1, rd32(G.unitsThis) - 1 do
+    local u = unit(id)
+    if rd16(u + U.STATE) == 2 and foes[rd16(u + U.OWNER)] and rd16(u + U.DYING) == 0 then
+      local d = squared(x, y, rd16(u + U.X), rd16(u + U.Y))
+      if (not near or d <= K.RAID_NEAR * K.RAID_NEAR) and not skipped(S, rd32(u + U.UID)) then
+        found[#found + 1] = { id = id, uid = rd32(u + U.UID), tile = rd32(u + U.TILE), d = d }
+      end
+    end
+  end
+  table.sort(found, function(a, b) return a.d < b.d or (a.d == b.d and a.id < b.id) end)
+  for index = 1, math.min(#found, K.RAID_UNIT_TRIES) do
+    if F.reach(ai, t, found[index].tile) ~= 0 then return found[index] end
+  end
+end
+
+local function raidBuilding(t, target, x, y, S)
+  if not G.damageable then return nil end
+  local found = {}
+  for _, candidate in ipairs(siegeTargets(target)[3]) do
+    if not skipped(S, candidate.uid) and liveSiegeTarget(candidate)
+        and not K.NOT_RAIDED[rd16(building(candidate.id) + B.TYPE)] then
+      found[#found + 1] = { id = candidate.id, uid = candidate.uid, d = squared(x, y, candidate.x, candidate.y) }
+    end
+  end
+  table.sort(found, function(a, b) return a.d < b.d or (a.d == b.d and a.id < b.id) end)
+  for index = 1, math.min(#found, K.RAID_TRIES) do
+    local b = building(found[index].id)
+    local bx, by, size = rd16(b + B.X), rd16(b + B.Y), math.max(1, rd32(b + B.SIZE))
+    local half = size // 2
+    if freeSpot(t, bx - 1, by + half) or freeSpot(t, bx + half, by - 1)
+        or freeSpot(t, bx + size, by + half) or freeSpot(t, bx + half, by + size) then
+      return found[index]
+    end
+  end
+end
+
+local function raid(ai, t, owner, target, x, y, S, unitsOnly)
+  S.skip = S.skip or {}
+  local order, goal = K.ORDER_ATTACK_UNIT, raidUnit(ai, t, owner, target, x, y, true, S)
+  if not goal then goal = raidUnit(ai, t, owner, target, x, y, false, S) end
+  if not goal then
+    if unitsOnly then return false end
+    order, goal = K.ORDER_ATTACK_BUILDING, raidBuilding(t, target, x, y, S)
+  end
+  S.raidsBuilding = goal ~= nil and order == K.ORDER_ATTACK_BUILDING
+  S.raidLook = G.ticks and rd32(G.ticks)
+  if not goal then
+    S.skip = {}
+    return false
+  end
+  if S.raid ~= goal.uid then
+    S.raid, S.raidTimes = goal.uid, 0
+    diag("troop %d raids %s %d", t, order == K.ORDER_ATTACK_UNIT and "unit" or "building", goal.id)
+  end
+  S.raidTimes = S.raidTimes + 1
+  if S.raidTimes >= K.RAID_REPEATS then S.skip[goal.uid] = G.ticks and rd32(G.ticks) + K.RAID_SKIP or true end
+  F.instruction(G.tribesThis, t, order, goal.id, goal.uid, 0)
+  return true
+end
+
+-- The living soldiers of every player, shared by all troops for K.SOLDIERS_REFRESH ticks.
+local function soldiers()
+  local now = G.ticks and rd32(G.ticks)
+  local list = siegeCache.soldiers
+  if list and now and now >= list.tick and now - list.tick < K.SOLDIERS_REFRESH then return list end
+  list = { tick = now or 0 }
+  for id = 1, rd32(G.unitsThis) - 1 do
+    local u = unit(id)
+    if rd16(u + U.STATE) == 2 and K.SOLDIER[rd16(u + U.TYPE)] and rd16(u + U.DYING) == 0 then
+      list[#list + 1] = { id = id, uid = rd32(u + U.UID), owner = rd16(u + U.OWNER),
+        x = rd16(u + U.X), y = rd16(u + U.Y) }
+    end
+  end
+  siegeCache.soldiers = list
+  return list
+end
+
+-- Archers go where they can shoot: they stand while an enemy soldier is in range, else walk into
+-- range of the target's nearest soldier they find a way to, on walls or inside an open castle.
+-- True when this decided what the troop does.
+local function advance(ai, t, kind, ux, uy, owner, target, S, reach)
+  local range = O.advance and rangedRange(kind)
+  if not range then return false end
+  S.skip = S.skip or {}
+  local foes, found, near, nearD = enemies(owner), {}, nil, nil
+  local inRange, limit = (range * 0.85) ^ 2, reach and reach * reach
+  for _, soldier in ipairs(soldiers()) do
+    if foes[soldier.owner] and not S.skip[soldier.uid] then
+      local d = squared(ux, uy, soldier.x, soldier.y)
+      if d <= inRange then
+        if (not near or d < nearD) and rd32(unit(soldier.id) + U.UID) == soldier.uid
+            and rd16(unit(soldier.id) + U.DYING) == 0 then
+          near, nearD = soldier, d
+        end
+      elseif soldier.owner == target and (not limit or d <= limit) then
+        found[#found + 1] = { x = soldier.x, y = soldier.y, d = d, id = soldier.id }
+      end
+    end
+  end
+  F.setStance(G.tribesThis, t, K.STANCE_DEFENSIVE)
+  if near then
+    -- they shoot by themselves; one they leave alone is ordered once, then no longer counts
+    if S.held ~= near.uid then S.held, S.holds = near.uid, 0 end
+    S.holds = S.holds + 1
+    if S.holds > K.ADVANCE_HOLD then
+      S.skip[near.uid] = true
+      F.instruction(G.tribesThis, t, K.ORDER_ATTACK_UNIT, near.id, near.uid, 0)
+    end
+    return true
+  end
+  table.sort(found, function(a, b) return a.d < b.d or (a.d == b.d and a.id < b.id) end)
+  local tries, last = 0, nil
+  for _, soldier in ipairs(found) do
+    -- soldiers standing together share one way in
+    if not last or squared(last.x, last.y, soldier.x, soldier.y) > 16 then
+      if moveToward(t, ux, uy, soldier.x, soldier.y, range * 0.7) then
+        if not S.advanced then
+          S.advanced = true
+          diag("troop %d advances to shoot at unit %d", t, soldier.id)
+        end
+        return true
+      end
+      last, tries = soldier, tries + 1
+      if tries >= K.ADVANCE_TRIES then break end
+    end
+  end
+  S.skip = {}
+  return false
+end
+
+-- Knights tearing down a building count as busy, so they would not look up until it is gone: when
+-- an enemy unit can be reached by then, they turn to it.
+local function leaveBuilding(ai, t, tb, uid)
+  local S = orders[t]
+  if not S or S.uid ~= uid or not S.raidsBuilding or not S.raidLook then return end
+  local now = rd32(G.ticks)
+  if now >= S.raidLook and now - S.raidLook < K.RAID_LOOK then return end
+  S.raidLook = now
+  local target, lead = rd16(tb + G.tribeTarget), F.lead(G.tribesThis, t, 0)
+  if target < 1 or target > 8 or not lead or lead <= 0 then return end
+  local u = unit(lead)
+  if rd16(u + U.TYPE) ~= K.KNIGHT then return end
+  if raid(ai, t, rd32(tb + T.OWNER), target, rd16(u + U.X), rd16(u + U.Y), S, true) then S.wait = 2 end
+end
+
 local function onDecide()
   local t, ai = rd32(G.decideTribe), rd32(G.decideThis)
   local tb = tribe(t)
   local job = rd8(G.jobs + t) & 0xFF
-  if F.busy(ai, t, 0, 1) ~= 0 then return end
   local uid = rd32(tb + T.UID)
+  if F.busy(ai, t, 0, 1) ~= 0 then
+    leaveBuilding(ai, t, tb, uid)
+    return
+  end
   local S = orders[t]
   if S == nil or S.uid ~= uid then
     S = { uid = uid, wait = 0, step = t % 8 }
@@ -1518,6 +1889,14 @@ local function onDecide()
         local u = unit(id)
         local memberKind = rd16(u + U.TYPE)
         if K.RANGED_PROJECTILE[memberKind] and rd16(u + U.STATE) == 2 then
+          if S.wait > 0 then
+            S.wait = S.wait - 1
+            return
+          end
+          if advance(ai, t, memberKind, rd16(u + U.X), rd16(u + U.Y), owner, target, S) then
+            S.wait = 2
+            return
+          end
           engageRanged(t, memberKind, rd16(u + U.X), rd16(u + U.Y), fx, fy)
           return
         end
@@ -1571,6 +1950,11 @@ local function onDecide()
   end
 
   if job == K.JOB_ESCORT then
+    -- close to the enemy the archers leave what they escort and use their bows
+    if ranged and advance(ai, t, kind, ux, uy, owner, target, S, (rangedRange(kind) or 0) * 2) then
+      S.wait = 2
+      return
+    end
     if escort(t, ranged, ux, uy, fx, fy, wave) then
       S.wait = 2
       return
@@ -1583,10 +1967,22 @@ local function onDecide()
       flank(t, ux, uy, cx, cy, wave, S)
       if not S.flanked then return end
     end
-    job = kind == K.KNIGHT and K.JOB_LORD or K.JOB_BUILDINGS
+    job = ranged and O.advance and K.JOB_OVERWATCH or kind ~= K.KNIGHT and K.JOB_BUILDINGS or O.raid and K.JOB_RAID or K.JOB_LORD
+  end
+
+  if job == K.JOB_RAID then
+    if kind == K.KNIGHT and raid(ai, t, owner, target, ux, uy, S) then
+      S.wait = 2
+      return
+    end
+    job = K.JOB_PATROL            -- nothing to reach: circle out of bow range until there is
   end
 
   if job == K.JOB_OVERWATCH then
+    if advance(ai, t, kind, ux, uy, owner, target, S) then
+      S.wait = 2
+      return
+    end
     overwatch(t, kind, ux, uy, fx, fy, wave)
     S.wait = 4
     return
@@ -1608,18 +2004,19 @@ local function onDecide()
   end
 
   if job == K.JOB_PATROL then
-    local radius = kind == K.KNIGHT and 22 or K.PATROL_RADIUS
+    local radius = kind ~= K.KNIGHT and K.PATROL_RADIUS or O.raid and K.RAID_RADIUS or 22
     if kind == 74 then radius = math.max(radius, (rangedRange(kind) or 0) * 0.65) end
     local x, y, step = patrolPoint(ai, t, lord and lord.x or cx, lord and lord.y or cy, S.step, radius)
     if x ~= nil then
       F.command(G.tribesThis, t, x, y, 1)
       S.x, S.y, S.step, S.wait = x, y, step, K.WAIT[K.JOB_PATROL]
+      if kind == K.KNIGHT and O.raid then S.wait = 2 end
       return
     end
   end
 
   if ranged then
-    engageRanged(t, kind, ux, uy, fx, fy)
+    if not advance(ai, t, kind, ux, uy, owner, target, S) then engageRanged(t, kind, ux, uy, fx, fy) end
     S.wait = 3
   else
     moveToward(t, ux, uy, fx, fy, 3)
@@ -1663,8 +2060,60 @@ local function refreshSliders()
       end
     else
       wr16(item + K.ITEM_HIDDEN, delayHidden)
+      -- the menu sets a slider up (range and value) only while it is shown when the panel
+      -- opens: a start delay slider hidden then would not move until the panel is reopened
+      if delayHidden == 0 then
+        F.delaySlider(rd32(item + K.ITEM_PARAM), 1, item + K.ITEM_MIN, item + K.ITEM_MAX, item + K.ITEM_VALUE)
+      end
     end
   end)
+end
+
+-- A wheel notch while an outpost is selected: the slider under the mouse one step up (wheel
+-- up) or down. The game's own sliders take their own steps; growth and interval are the
+-- module's (an entry is made the first time one changes).
+local function onWheel()
+  local up = rd32(G.wheelEvent) == 8
+  local mx = rd32(G.mouse + K.MOUSE_X) - rd32(G.menuX)
+  local my = rd32(G.mouse + K.MOUSE_Y) - rd32(G.menuY)
+  local function over(x, y, w)
+    return mx >= x and mx < x + w and my >= y - K.KNOB_ABOVE and my < y - K.KNOB_ABOVE + K.KNOB_H
+  end
+  local done = false
+  liveSliders(function(item, action)
+    if done or rd16(item + K.ITEM_HIDDEN) ~= 0 then return end
+    if over(rd32(item + 4), rd32(item + K.ITEM_Y), rd32(item + 0x0C)) then
+      -- the game's slider actions: 1 set up, 2 set to [value], 4 read, 5 one down, 6 one up
+      local param = rd32(item + K.ITEM_PARAM)
+      local mn, mx2, value = item + K.ITEM_MIN, item + K.ITEM_MAX, item + K.ITEM_VALUE
+      if action == G.sizeSlider then
+        F.sizeSlider(param, up and 6 or 5, mn, mx2, value)
+        F.sizeSlider(param, 4, mn, mx2, value)
+      else
+        F.delaySlider(param, 1, mn, mx2, value)
+        local delay = rd32(value) + (up and K.TICKS_PER_SECOND or -K.TICKS_PER_SECOND)
+        wr32(value, math.max(rd32(mn), math.min(rd32(mx2), delay)))
+        F.delaySlider(param, 2, mn, mx2, value)
+      end
+      done = true
+    end
+  end)
+  if done or rd32(G.mode) ~= 0 or not F.entryMake then return end
+  local timing = O.interval and rd32(G.scope) == 1
+  local field, step, top, wide, y
+  if timing then
+    field, step, top, wide, y = K.INTERVAL_FIELD, K.INTERVAL_STEP, K.INTERVAL_MAX, true, K.SECOND_ROW_Y
+  elseif O.growth then
+    field, step, top, wide, y = 7, 1, 100, false, O.interval and K.SECOND_ROW_Y or K.GROWTH_Y
+  else
+    return
+  end
+  if not over(K.SLIDER_X, y, K.SLIDER_W) then return end
+  local entry = F.entryMake(rd32(G.selected))
+  if entry == 0 then return end
+  local value = wide and rd16(entry + field) or (rd8(entry + field) & 0xFF)
+  value = math.max(0, math.min(top, value + (up and step or -step)))
+  if wide then wr16(entry + field, value) else wr8(entry + field, value) end
 end
 
 -- Move the native sliders in both the static item table and the live menu.
@@ -1688,6 +2137,7 @@ local function wipe()
   core.setMemory(G.jobs, 0, K.MAX_TRIBES)
   siegeCache = {}
   siegeRetries = {}
+  emptySince = {}
   if G.siegeHolds then
     core.setMemory(G.siegeHolds, 0, G.siegeHoldBytes)
     wr32(G.censusDue, 0)
@@ -2011,6 +2461,34 @@ local function resolveDefenders()
 
 end
 
+-- Which troop kinds are only a siege engine (bit per button, European then Arabian).
+local function resolveMixedSiege()
+  resolveLaunch()
+  local wave = scan(K.AOB_WAVE_SIZE, "where an outpost sizes its waves")
+  same(readOperand(wave, { K.WAVE_SIZE_AT, { 0x66, 0x89, 0x91 } }, "the wave size"), G.buildings + K.WAVE_FIELD,
+    "the wave size")
+  G.mixKinds = readOperand(wave, K.WAVE_SIZE_KINDS, "the outpost troop kinds") - K.KIND_BASE
+  local site = scan(K.AOB_MIX_KIND, "where an outpost picks a wave's troops")
+  same(readOperand(site, { K.MIX_KIND_FIELD - 3, { 0x66, 0x83, 0x80 } }, "the wave kind"),
+    G.buildings + K.KIND_FIELD, "the wave kind")
+  G.mixKind = site + K.MIX_KIND_AT
+  G.mixSpawn = scan(K.AOB_MIX_SPAWN, "where an outpost makes a wave's troops") + K.MIX_SPAWN_AT
+  G.siegeMasks = { 0, 0 }
+  for kind = 0, 15 do
+    local at = G.mixKinds + kind * K.KIND_STRIDE + K.KIND_TYPES
+    local pure = K.SIEGE[rd32(at)] ~= nil
+    for slot = 1, 7 do
+      if rd32(at + slot * 4) ~= 0 then pure = false end
+    end
+    if pure then
+      local culture = kind // 8 + 1
+      G.siegeMasks[culture] = G.siegeMasks[culture] | (1 << (kind % 8))
+    end
+  end
+  if G.siegeMasks[1] == 0 and G.siegeMasks[2] == 0 then error("no troop kind is a siege engine alone", 0) end
+  G.mixCount = core.allocate(K.MAX_BUILDINGS * 2, true)
+end
+
 local function resolveWaveSize()
   resolveLaunch()
   local wave = scan(K.AOB_WAVE_SIZE, "where an outpost sizes its waves")
@@ -2217,6 +2695,7 @@ local function resolvePanel()
   G.sliderRender = rd32(sizeItem + K.ITEM_RENDER)
   if G.sliderRender == 0 then error("the outpost slider renderer is missing", 0) end
   F.sizeSlider = core.exposeCode(G.sizeSlider, 5, 0)
+  F.delaySlider = core.exposeCode(G.delaySlider, 5, 0)
 end
 
 local panelText = require("panel_text")
@@ -2343,6 +2822,18 @@ local function install(self)
     values.B_IDLE_TIMER, values.RESUME = G.buildings + K.IDLE_TIMER_FIELD, G.interval + K.INTERVAL_SIZE
     stageJump(G.interval, assemble(templates.intervalWait, values), K.INTERVAL_SIZE)
   end
+  if O.mixed then
+    values.EURO_SIEGE, values.ARAB_SIEGE = G.siegeMasks[1], G.siegeMasks[2]
+    values.MIX_COUNT, values.MIX_TURN = G.mixCount, G.mixCount + K.MAX_BUILDINGS
+    values.B_MASK, values.B_KIND = G.buildings + B.MASK, G.buildings + K.KIND_FIELD
+    values.B_OWNER, values.B_WAVE = G.buildings + B.OWNER, G.buildings + K.WAVE_FIELD
+    values.KINDS, values.KIND_STRIDE, values.KIND_TYPES = G.mixKinds, K.KIND_STRIDE, K.KIND_TYPES
+    values.MIX_EVERY, values.COUNT_AS = K.MIX_EVERY, K.COUNT_AS
+    values.RESUME = G.mixKind + K.MIX_KIND_SIZE
+    stageJump(G.mixKind, assemble(templates.mixedKind, values), K.MIX_KIND_SIZE)
+    values.RESUME = G.mixSpawn + 0x0A
+    stageJump(G.mixSpawn, assemble(templates.mixedSpawn, values), K.MIX_SPAWN_SIZE)
+  end
   if O.waves or O.growth then
     values.RESUME = G.waveSize + K.WAVE_SIZE_SIZE
     stageJump(G.waveSize, assemble(templates.waveSize, values), K.WAVE_SIZE_SIZE)
@@ -2358,6 +2849,14 @@ local function install(self)
     stageJump(G.waveStart, assemble(templates.waveStart, values), K.WAVE_START_SIZE)
   end
 
+
+  if G.ownPace then
+    stageJump(G.ownPace, assemble(templates.ownPace, {
+      U_TYPE = U.STATE_OFFSET + U.TYPE, U_BEHAVIOUR = U.STATE_OFFSET + U.BEHAVIOUR, KNIGHT = K.KNIGHT,
+      OUTPOST_BEHAVIOUR = K.OUTPOST_BEHAVIOUR, FIELD = G.paceField,
+      OWN_PACE = G.ownPace + K.OWN_PACE_AT, TROOP_PACE = G.ownPace + K.TROOP_PACE_AT,
+    }), K.OWN_PACE_SIZE)
+  end
 
   local orders = O.jobs or O.siege
   if orders or O.join then
@@ -2491,6 +2990,18 @@ local function install(self)
       end
     end
 
+    -- the mouse wheel moves the slider under it instead of jumping to the keeps
+    local found, wheelSite = pcall(core.AOBScan, K.AOB_VIEW_TO_KEEPS)
+    if found and rd32(wheelSite + K.WHEEL_EVENT_AT) == G.mouse + K.WHEEL_EVENT then
+      G.wheelEvent = G.mouse + K.WHEEL_EVENT
+      F.entryMake = core.exposeCode(assemble(templates.entryMakeC, values), 1, 0)
+      values.WHEEL_EVENT, values.EURO_OUTPOST = G.wheelEvent, K.OUTPOST_EURO
+      values.WHEEL_PAD, values.RESUME = pad(onWheel, "the slider wheel"), wheelSite + 5
+      stageJump(wheelSite, assemble(templates.wheel, values), 5)
+    else
+      log(ERROR, MODULE_NAME .. ": the mouse wheel on the outpost sliders is off: the keep jump was not found")
+    end
+
     if O.defenders then
       values.LABEL_TABLE, values.LABEL_COUNT = G.defendLabels, G.defendLabelCount
       values.DEFENDER_LABELS = assemble(templates.labels, values)
@@ -2536,15 +3047,20 @@ local function enable(self, config)
   O.jobs = setting(config, "jobs", "enabled") == true
   O.variation = O.jobs and setting(config, "jobs", "variation", 50) or 0
   O.siege = setting(config, "siege", "enabled") == true
+  O.mixed = setting(config, "siege", "mixed") == true
+  O.emptyLeave = setting(config, "siege", "empty_leave") ~= false
   O.join = setting(config, "join", "enabled") == true
   O.retarget = setting(config, "retarget", "enabled") == true
   O.log = setting(config, "diagnostics", "log") == true
+  O.raid = O.jobs and setting(config, "jobs", "knights_raid") ~= false
   O.plans = {}
   if O.jobs then
     for _, plan in ipairs(K.PLANS) do
       O.plans[plan.kind] = { first = plan.first, rest = plan.rest, share = setting(config, "jobs", plan.name, 100) }
     end
   end
+  O.advance = O.jobs and setting(config, "jobs", "archers_advance") ~= false
+  if O.raid then O.plans[K.KNIGHT].rest = K.JOB_RAID end
   O.plans[23] = { first = K.JOB_OVERWATCH, rest = K.JOB_OVERWATCH, share = 100 }
   G.ticks, G.updateTable, G.ballistaIdleDelay = nil, nil, nil
   O.patrol = false
@@ -2559,7 +3075,7 @@ local function enable(self, config)
     end
   end
   if not O.defenders and not O.growth and not O.jobs and not O.siege and not O.join and not O.retarget
-      and not O.waves and not O.interval then
+      and not O.waves and not O.interval and not O.mixed then
     log(INFO, MODULE_NAME .. ": every part is off")
     return
   end
@@ -2655,6 +3171,22 @@ local function enable(self, config)
       log(ERROR, "Outpost wall defenders, patrols, wave roles and siege targeting are off: " .. tostring(problem))
       O.walls, O.patrol, O.riders, O.jobs, O.siege = false, false, false, false, false
     end
+  end
+  if O.mixed then
+    ok, problem = pcall(resolveMixedSiege)
+    if not ok then
+      log(ERROR, "Siege engines mixed into outpost waves are off: " .. tostring(problem))
+      O.mixed = false
+    end
+  end
+  G.ownPace = nil
+  if O.jobs or O.mixed then
+    ok, problem = pcall(function()
+      local site = scan(K.AOB_OWN_PACE, "where a unit takes its troop's pace")
+      G.paceField = rd32(site + 3)
+      G.ownPace = site
+    end)
+    if not ok then log(ERROR, "Outpost knights keep the pace of a mixed troop: " .. tostring(problem)) end
   end
   if O.interval then
     ok, problem = pcall(resolveInterval)

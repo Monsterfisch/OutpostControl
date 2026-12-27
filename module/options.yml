@@ -89,6 +89,38 @@ options:
       type: boolean
       value: false
     header: '{{siege_enabled}}'
+  - url: outpost-control.siege.mixed
+    name: outpost-control-siege-mixed
+    text: '{{siege_mixed_tooltip}}'
+    display: UCP2Switch
+    contents:
+      type: boolean
+      value: true
+    header: '{{siege_mixed}}'
+  - url: outpost-control.siege.empty_leave
+    name: outpost-control-siege-empty-leave
+    text: '{{siege_empty_leave_tooltip}}'
+    display: UCP2Switch
+    contents:
+      type: boolean
+      value: true
+    header: '{{siege_empty_leave}}'
+  - url: outpost-control.jobs.knights_raid
+    name: outpost-control-jobs-knights-raid
+    text: '{{jobs_knights_raid_tooltip}}'
+    display: UCP2Switch
+    contents:
+      type: boolean
+      value: true
+    header: '{{jobs_knights_raid}}'
+  - url: outpost-control.jobs.archers_advance
+    name: outpost-control-jobs-archers-advance
+    text: '{{jobs_archers_advance_tooltip}}'
+    display: UCP2Switch
+    contents:
+      type: boolean
+      value: true
+    header: '{{jobs_archers_advance}}'
   - url: outpost-control.retarget.enabled
     name: outpost-control-retarget-enabled
     text: '{{retarget_enabled_tooltip}}'

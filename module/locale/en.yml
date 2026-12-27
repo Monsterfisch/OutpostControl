@@ -20,6 +20,8 @@ growth_enabled_tooltip: On the outpost’s Attackers page, set Growth to add tro
 jobs_group: Outpost waves
 jobs_enabled: Give outpost waves separate jobs
 jobs_enabled_tooltip: Troops split into groups by role while they remain under outpost control.
+jobs_knights_raid: "Outpost knights raid"
+jobs_knights_raid_tooltip: "Needs separate jobs for outpost waves. Knights attack the enemy units they can reach, and buildings only when there are none, but no walls, gates or towers. Some come in from the side first. When nothing can be reached they circle the castle until something can."
 siege_enabled: Outpost siege engines fire on the way
 siege_enabled_tooltip: Outpost siege engines can stop to fire at targets along their route.
 retarget_enabled: Outpost waves attack the next opponent
@@ -36,3 +38,9 @@ map_editor: Map editor
 cat_allies_outposts: Allies and outposts
 cat_outpost_guards: Outpost guards
 cat_outposts: Outposts
+siege_mixed: "Siege engines join other troops' waves"
+siege_mixed_tooltip: "When an outpost sends siege engines and other troops, the engines no longer come in waves of their own: one engine (with its engineers) follows every 8 troops of a wave and takes up 4 places of the wave's size. An outpost that sends only siege engines keeps the game's own pace."
+jobs_archers_advance: "Outpost archers move in"
+jobs_archers_advance_tooltip: "Needs separate jobs for outpost waves. Archers, crossbowmen and slingers walk into range of the nearest enemy soldier they find a way to, also inside an open castle, and shoot whatever is in range. Off: they wait at bow range from the nearest wall or building."
+siege_empty_leave: "Outpost siege engines without stones leave"
+siege_empty_leave_tooltip: "A catapult or trebuchet from an outpost that has thrown its last stone is removed with its crew after about 30 seconds, unless its owner has stone to refill it. Otherwise empty engines stay on the battlefield and every wave adds more."

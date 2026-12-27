@@ -1365,4 +1365,201 @@ done:
 ret
 ]]
 
+-- calculateUnitMovementSpeed (esi = unit state + unit * stride, dx loaded by both ways on): a
+-- knight of an outpost always keeps its own pace, so it never walks at the pace of the slowest
+-- unit in a mixed troop; every other unit is tested as before.
+templates.ownPace = [[
+cmp word [esi+U_TYPE],KNIGHT
+jne pace_game
+cmp word [esi+U_BEHAVIOUR],OUTPOST_BEHAVIOUR
+je OWN_PACE
+pace_game:
+cmp word [esi+FIELD],0
+jne TROOP_PACE
+jmp OWN_PACE
+]]
+
+-- Siege engines mixed into other waves. An outpost with a pure siege kind (only a siege engine
+-- in its troop list) and other troops picked sends no waves of siege engines alone: instead
+-- every MIX_EVERY troops of another wave are followed by one engine (with its engineers), and
+-- the engine counts as COUNT_AS troops of the wave's size. An outpost with only siege engines
+-- picked is left as the game has it.
+--
+-- UpdateOutpostBuilding, right after a new wave's kind is rolled (movsx edx,[eax+owner], 7
+-- bytes; eax = building id * stride): a rolled pure siege kind is swapped for one of the other
+-- picked kinds, in turn by the wave counter. The wave's engine count starts at 0.
+templates.mixedKind = [[
+push eax
+push ebx
+push ecx
+push esi
+push edi
+mov ecx,[CURRENT_BUILDING]
+mov byte [MIX_COUNT+ecx],0
+movzx ebx,byte [eax+B_MASK]
+mov edi,EURO_SIEGE
+xor esi,esi
+cmp word [eax+B_TYPE],ARAB_OUTPOST
+jne mk_culture
+mov edi,ARAB_SIEGE
+mov esi,8
+mk_culture:
+test ebx,edi
+jz mk_done
+mov ecx,edi
+not ecx
+and ebx,ecx
+jz mk_done
+movsx ecx,word [eax+B_KIND]
+sub ecx,esi
+cmp ecx,7
+ja mk_done
+bt edi,ecx
+jnc mk_done
+xor edi,edi
+mov ecx,ebx
+mk_count:
+inc edi
+lea edx,[ecx-1]
+and ecx,edx
+jnz mk_count
+push eax
+movzx eax,word [eax+B_WAVES]
+xor edx,edx
+mov ecx,100
+div ecx
+add eax,[CURRENT_BUILDING]
+xor edx,edx
+div edi
+pop eax
+mk_skip:
+bsf ecx,ebx
+btr ebx,ecx
+sub edx,1
+jns mk_skip
+add ecx,esi
+mov word [eax+B_KIND],cx
+mk_done:
+pop edi
+pop esi
+pop ecx
+pop ebx
+pop eax
+movsx edx,word [eax+B_OWNER]
+jmp RESUME
+]]
+
+-- UpdateOutpostBuilding, before it makes this step's troops (test edx,edx / mov [esp+0x28],0,
+-- 10 bytes; edx = how many, ebx = their unit type, eax and ecx free): in a wave of another
+-- kind, the step after MIX_EVERY troops makes an engine instead, and the wave's size shrinks by
+-- COUNT_AS - 1 so the engine takes up COUNT_AS places.
+templates.mixedSpawn = [[
+push esi
+push edi
+push ebp
+mov esi,[CURRENT_BUILDING]
+mov eax,esi
+imul eax,eax,B_STRIDE
+mov edi,EURO_SIEGE
+xor ebp,ebp
+cmp word [eax+B_TYPE],ARAB_OUTPOST
+jne ms_culture
+mov edi,ARAB_SIEGE
+mov ebp,8
+ms_culture:
+movzx ecx,byte [eax+B_MASK]
+and edi,ecx
+jz ms_done
+cmp ecx,edi
+je ms_done
+movsx ecx,word [eax+B_KIND]
+sub ecx,ebp
+cmp ecx,7
+ja ms_done
+bt edi,ecx
+jc ms_done
+movzx ecx,byte [MIX_COUNT+esi]
+cmp edx,1
+jne ms_many
+cmp ecx,MIX_EVERY
+jae ms_engine
+inc ecx
+mov [MIX_COUNT+esi],cl
+jmp ms_done
+ms_many:
+add ecx,edx
+cmp ecx,MIX_EVERY
+jbe ms_store
+mov ecx,MIX_EVERY
+ms_store:
+mov [MIX_COUNT+esi],cl
+jmp ms_done
+ms_engine:
+mov byte [MIX_COUNT+esi],0
+bsf ecx,edi
+btr edi,ecx
+test edi,edi
+jz ms_kind
+xor byte [MIX_TURN+esi],1
+jz ms_kind
+bsf ecx,edi
+ms_kind:
+add ecx,ebp
+imul ecx,ecx,KIND_STRIDE
+mov ebx,[KINDS+ecx+KIND_TYPES]
+movsx ecx,word [eax+B_WAVE]
+sub ecx,COUNT_AS-1
+cmp ecx,1
+jge ms_size
+mov ecx,1
+ms_size:
+mov [eax+B_WAVE],cx
+ms_done:
+pop ebp
+pop edi
+pop esi
+mov dword [esp+0x28],0
+test edx,edx
+jmp RESUME
+]]
+
+-- The in-game menu's "wheel jumps to the keeps" (ViewToKeeps, no arguments, polled with the
+-- mouse event; prologue push ecx / push ebp / or ebp,-1, 5 bytes). While an outpost is
+-- selected a wheel notch goes to lua instead, which moves the slider under the mouse, and the
+-- view stays where it is.
+templates.wheel = [[
+mov eax,[WHEEL_EVENT]
+cmp eax,7
+je wh_wheel
+cmp eax,8
+jne wh_game
+wh_wheel:
+mov eax,[SELECTED]
+test eax,eax
+jle wh_game
+cmp eax,MAX_BUILDINGS
+jae wh_game
+imul eax,eax,B_STRIDE
+mov ax,word [eax+B_TYPE]
+cmp ax,ARAB_OUTPOST
+je wh_outpost
+cmp ax,EURO_OUTPOST
+jne wh_game
+wh_outpost:
+call WHEEL_PAD
+ret
+wh_game:
+push ecx
+push ebp
+or ebp,-1
+jmp RESUME
+]]
+
+-- cdecl entryMake(id) for lua: the outpost's entry, made with the game's values if it had none.
+templates.entryMakeC = [[
+mov eax,[esp+4]
+call ENTRY_MAKE
+ret
+]]
+
 return templates

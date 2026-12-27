@@ -33,7 +33,7 @@ def run(name, exe):
         scripts.append((a, script.decode() if isinstance(script, bytes) else script, {k.decode(): v for k,v in vals.items()}))
         return a
     patches = []
-    def writeCode(a, b):
+    def writeCode(a, b, *rest):
         bb = []
         for k in range(1, len(b)+1):
             v = b[k]
@@ -72,6 +72,16 @@ def run(name, exe):
       end""", core)
     g = L.globals()
     g.core = core
+    L.execute('''local core, isExt = ...
+      ucp = { internal = { getMainImageRange = function() return 0x400000, 0x3000000 end } }
+      data = { version = { isExtreme = function() return isExt end, getGameLanguage = function() return "en" end } }
+      core.compile = function(bytes, site)
+        local out = {}
+        for _, v in ipairs(bytes) do
+          if type(v) == "table" then for _, x in ipairs(v) do out[#out + 1] = x end else out[#out + 1] = v end
+        end
+        return out
+      end''', core, exe is not VAN)
     g.package.path = (MOD.replace(os.sep, '/') + '/?.lua;').encode() + g.package.path
     logs = []
     g.log = lambda lvl, msg: logs.append(msg)

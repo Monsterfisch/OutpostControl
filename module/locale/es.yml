@@ -16,6 +16,8 @@ growth_enabled_tooltip: En la página Atacantes del puesto, fija Crecimiento par
 jobs_group: Oleadas de puestos avanzados
 jobs_enabled: Dar tareas separadas a las oleadas de puestos
 jobs_enabled_tooltip: Las tropas se dividen en grupos por función mientras permanecen bajo control del puesto.
+jobs_knights_raid: "Los caballeros de puestos saquean"
+jobs_knights_raid_tooltip: "Requiere tareas separadas para las oleadas. Los caballeros atacan tropas y edificios enemigos accesibles, pero no murallas, puertas ni torres. Si no alcanzan nada, rodean el castillo. Las unidades van antes que los edificios."
 siege_enabled: Las máquinas de asedio de puestos disparan en el camino
 siege_enabled_tooltip: Las máquinas de asedio de puestos pueden detenerse a disparar a objetivos en su ruta.
 retarget_enabled: Las oleadas de puestos atacan al siguiente rival
@@ -32,3 +34,9 @@ map_editor: Editor de mapas
 cat_allies_outposts: Aliados y puestos avanzados
 cat_outpost_guards: Guardias del puesto avanzado
 cat_outposts: Puestos avanzados
+siege_mixed: "Siege engines join other troops' waves"
+siege_mixed_tooltip: "When an outpost sends siege engines and other troops, the engines no longer come in waves of their own: one engine (with its engineers) follows every 8 troops of a wave and takes up 4 places of the wave's size. An outpost that sends only siege engines keeps the game's own pace."
+jobs_archers_advance: "Los arqueros de puestos avanzan"
+jobs_archers_advance_tooltip: "Requiere tareas separadas para las oleadas. Los tiradores se acercan hasta tener a tiro al soldado enemigo accesible más cercano, incluso dentro de un castillo abierto, y disparan."
+siege_empty_leave: "Las máquinas de los puestos sin piedras desaparecen"
+siege_empty_leave_tooltip: "Una catapulta o un trabuquete de un puesto avanzado que ha lanzado su última piedra desaparece con su dotación tras unos 30 segundos, salvo que su dueño tenga piedra para recargarlo. Si no, las máquinas vacías se quedan en el campo de batalla y cada oleada añade más."

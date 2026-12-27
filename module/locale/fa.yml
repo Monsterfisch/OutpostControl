@@ -16,6 +16,8 @@ growth_enabled_tooltip: در صفحهٔ «مهاجمان» پایگاه، «رش
 jobs_group: موج‌های پایگاه
 jobs_enabled: تخصیص وظایف جداگانه به موج‌های پایگاه
 jobs_enabled_tooltip: نیروها تا زمانی که تحت کنترل پایگاه هستند بر اساس نقش به گروه‌ها تقسیم می‌شوند.
+jobs_knights_raid: "شوالیه‌های پایگاه یورش می‌برند"
+jobs_knights_raid_tooltip: "به وظایف جداگانه موج‌های پایگاه نیاز دارد. شوالیه‌ها به نیروها و ساختمان‌های قابل دسترس دشمن حمله می‌کنند، اما نه به دیوارها، دروازه‌ها یا برج‌ها. اگر چیزی در دسترس نباشد، دور قلعه می‌گردند. نیروها بر ساختمان‌ها اولویت دارند."
 siege_enabled: شلیک ادوات محاصرهٔ پایگاه در مسیر
 siege_enabled_tooltip: ادوات محاصرهٔ پایگاه می‌توانند در مسیر خود برای شلیک به اهداف توقف کنند.
 retarget_enabled: حملهٔ موج‌های پایگاه به حریف بعدی
@@ -32,3 +34,9 @@ map_editor: ویرایشگر نقشه
 cat_allies_outposts: متحدان و پایگاه‌های مرزی
 cat_outpost_guards: نگهبانان پایگاه مرزی
 cat_outposts: پایگاه‌های مرزی
+siege_mixed: "Siege engines join other troops' waves"
+siege_mixed_tooltip: "When an outpost sends siege engines and other troops, the engines no longer come in waves of their own: one engine (with its engineers) follows every 8 troops of a wave and takes up 4 places of the wave's size. An outpost that sends only siege engines keeps the game's own pace."
+jobs_archers_advance: "کمانداران پایگاه پیشروی می‌کنند"
+jobs_archers_advance_tooltip: "به وظایف جداگانه موج‌های پایگاه نیاز دارد. تیراندازان تا برد نزدیک‌ترین سرباز قابل دسترس دشمن پیش می‌روند، حتی درون قلعه باز، و شلیک می‌کنند."
+siege_empty_leave: "ماشین‌های محاصرهٔ بدون سنگ پاسگاه‌ها ناپدید می‌شوند"
+siege_empty_leave_tooltip: "منجنیق یا تربوشهٔ پاسگاه که آخرین سنگ خود را پرتاب کرده، پس از حدود ۳۰ ثانیه همراه با خدمه‌اش ناپدید می‌شود، مگر آنکه صاحبش سنگ برای پر کردن آن داشته باشد. در غیر این صورت ماشین‌های خالی در میدان نبرد می‌مانند و هر موج به آن‌ها می‌افزاید."
