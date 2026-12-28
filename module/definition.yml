@@ -1,7 +1,7 @@
 name: outpost-control
 display-name: Outpost Control
 type: module
-version: 1.0.28
+version: 1.0.29
 author: Monsterfish & Krarilotus
 dependencies:
   map-extensions: ^1.0.0

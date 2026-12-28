@@ -17,7 +17,7 @@ jobs_group: 前哨站波次
 jobs_enabled: 为前哨站波次分配不同职责
 jobs_enabled_tooltip: 在前哨站控制期间，部队按职责分为多个小组行动。
 jobs_knights_raid: "前哨站骑士进行突袭"
-jobs_knights_raid_tooltip: "需要启用前哨站波次职责。骑士会攻击能够到达的敌方部队和建筑,但不攻击城墙、城门或塔楼。若无可到达的目标,则绕城堡巡行。部队优先于建筑。"
+jobs_knights_raid_tooltip: "需要启用前哨站波次职责。骑士会攻击能够到达的敌方部队，只有在没有部队时才攻击建筑，但不攻击城墙、城门或塔楼。部分骑士会先从侧翼切入。若无可到达的目标，则绕城堡巡行，直到有目标出现。"
 siege_enabled: 前哨站攻城器械沿途开火
 siege_enabled_tooltip: 前哨站攻城器械可在行进途中停下射击目标。
 retarget_enabled: 前哨站波次转攻下一名对手
@@ -34,9 +34,9 @@ map_editor: 地图编辑器
 cat_allies_outposts: 盟友与前哨站
 cat_outpost_guards: 前哨站守卫
 cat_outposts: 前哨站
-siege_mixed: "Siege engines join other troops' waves"
-siege_mixed_tooltip: "When an outpost sends siege engines and other troops, the engines no longer come in waves of their own: one engine (with its engineers) follows every 8 troops of a wave and takes up 4 places of the wave's size. An outpost that sends only siege engines keeps the game's own pace."
+siege_mixed: "攻城器械随其他部队波次出击"
+siege_mixed_tooltip: "当前哨站同时派出攻城器械和其他部队时，攻城器械不再单独成波：每波中每 8 名部队后跟随 1 台器械（及其工程师），并占波次规模的 4 个名额。仅派出攻城器械的前哨站仍按原版节奏出兵。"
 jobs_archers_advance: "前哨站弓箭手推进"
-jobs_archers_advance_tooltip: "需要启用前哨站波次职责。远程部队会走到最近且可到达的敌方士兵射程内(包括进入敞开的城堡)并射击。"
+jobs_archers_advance_tooltip: "需要启用前哨站波次职责。弓箭手、弩手和投石兵会走到最近且可到达的敌方士兵射程内（包括进入敞开的城堡），并射击射程内的一切目标。关闭时：他们会在距最近城墙或建筑的弓箭射程处等待。"
 siege_empty_leave: "前哨站没有石头的攻城器械会消失"
 siege_empty_leave_tooltip: "前哨站的投石车或抛石机投完最后一块石头后，约30秒后会连同操作人员一起消失，除非其主人有石料补充。否则空的器械会留在战场上，每一波都会增加更多。"

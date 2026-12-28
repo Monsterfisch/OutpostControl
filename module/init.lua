@@ -39,6 +39,8 @@ K.SAVE_WAVES = "waves.bin"
 K.SAVE_GROWTH = "growth.bin"      -- the size growth (buildings.bin keeps a 0 where 1.0.15 kept speed)
 
 K.SAVE_INTERVAL = "interval.bin"
+K.SAVE_MIXED = "mixed.bin"        -- per outpost: troops since its last engine, which engine is next
+K.SAVE_ENGINES = "engines.bin"    -- per outpost: the troop its wave's engines wait in
 
 local templates = require("templates")
 
@@ -93,7 +95,7 @@ K.DEFAULTS = {
   waves = { exact = false, interval = false },
   growth = { enabled = false },
   jobs = { enabled = false, variation = 0, knights_raid = true, archers_advance = true },
-  siege = { enabled = false, mixed = true, empty_leave = true },
+  siege = { enabled = false, mixed = false, empty_leave = true },
   join = { enabled = false },
   retarget = { enabled = false },
   diagnostics = { log = false },
@@ -1536,9 +1538,11 @@ local function siegeOrders(t, lead, target, focus)
 end
 
 local function rangedRange(kind)
-  local projectile = K.RANGED_PROJECTILE[kind]
-  if projectile == 1 then return G.bowRanges and G.bowRanges[kind] or G.bowRange end
-  if projectile and G.ranges then return rd32(G.ranges + projectile * 4) end
+  local projectile, reach = K.RANGED_PROJECTILE[kind], nil
+  if projectile == 1 then reach = G.bowRanges and G.bowRanges[kind] or G.bowRange end
+  if projectile ~= 1 and projectile and G.ranges then reach = rd32(G.ranges + projectile * 4) end
+  local cap = reach and G.caps and tonumber(G.caps[kind])
+  return cap and cap > 0 and cap < reach and cap or reach
 end
 
 local function engageRanged(t, kind, ux, uy, x, y)
@@ -1971,11 +1975,11 @@ local function onDecide()
   end
 
   if job == K.JOB_RAID then
-    if kind == K.KNIGHT and raid(ai, t, owner, target, ux, uy, S) then
+    if kind == K.KNIGHT and O.raid and raid(ai, t, owner, target, ux, uy, S) then
       S.wait = 2
       return
     end
-    job = K.JOB_PATROL            -- nothing to reach: circle out of bow range until there is
+    job = K.JOB_PATROL            -- nothing to reach, or raiding off: circle out of bow range until there is
   end
 
   if job == K.JOB_OVERWATCH then
@@ -2148,6 +2152,8 @@ local function wipe()
   guardInfo = {}
   core.setMemory(G.jobUids, 0, K.MAX_TRIBES * 4)
   orders = {}
+  engineTroops = {}
+  if G.mixCount then core.setMemory(G.mixCount, 0, K.MAX_BUILDINGS * 2) end
 end
 
 local function isOutpost(id)
@@ -2234,6 +2240,24 @@ local function serialize(handle)
     end
   end
   handle:put(K.SAVE_GROWTH, table.concat(growth))
+  if G.mixCount then
+    local mixed = {}
+    for id = 1, K.MAX_BUILDINGS - 1 do
+      local count, turn = rd8(G.mixCount + id) & 0xFF, rd8(G.mixCount + K.MAX_BUILDINGS + id) & 0xFF
+      if (count ~= 0 or turn ~= 0) and isOutpost(id) then
+        mixed[#mixed + 1] = string.pack("<I2I4BB", id, rd32(building(id) + B.UID), count, turn)
+      end
+    end
+    handle:put(K.SAVE_MIXED, table.concat(mixed))
+    local engines = {}
+    for id, e in pairs(engineTroops) do
+      if waits(e) and isOutpost(id) then
+        engines[#engines + 1] = string.pack("<I2I4I2I4", id, rd32(building(id) + B.UID), e.id, e.uid)
+      end
+    end
+    table.sort(engines)
+    handle:put(K.SAVE_ENGINES, table.concat(engines))
+  end
 end
 
 local function deserialize(handle)
@@ -2308,6 +2332,29 @@ local function deserialize(handle)
       if id > 0 and id < K.MAX_TRIBES and job <= K.JOB_LAST and uid == rd32(tribe(id) + T.UID) then
         wr8(G.jobs + id, job)
         wr32(G.jobUids + id * 4, uid)
+      end
+    end
+  end
+  if G.mixCount and handle:exists(K.SAVE_MIXED) then
+    local data = handle:get(K.SAVE_MIXED)
+    local size = string.packsize("<I2I4BB")
+    for offset = 1, #data - size + 1, size do
+      local id, uid, count, turn = string.unpack("<I2I4BB", data, offset)
+      if id > 0 and id < K.MAX_BUILDINGS and uid == rd32(building(id) + B.UID) then
+        wr8(G.mixCount + id, count)
+        wr8(G.mixCount + K.MAX_BUILDINGS + id, turn)
+      end
+    end
+  end
+  if G.mixCount and handle:exists(K.SAVE_ENGINES) then
+    local data = handle:get(K.SAVE_ENGINES)
+    local size = string.packsize("<I2I4I2I4")
+    for offset = 1, #data - size + 1, size do
+      local id, uid, t, tuid = string.unpack("<I2I4I2I4", data, offset)
+      local e = { id = t, uid = tuid }
+      if id > 0 and id < K.MAX_BUILDINGS and uid == rd32(building(id) + B.UID) and t > 0 and t < K.MAX_TRIBES
+          and waits(e) and rd32(tribe(t) + T.OWNER) == rd16(building(id) + B.OWNER) then
+        engineTroops[id] = e
       end
     end
   end
@@ -3060,6 +3107,10 @@ local function enable(self, config)
     end
   end
   O.advance = O.jobs and setting(config, "jobs", "archers_advance") ~= false
+  if (O.raid or O.advance) and not pcall(resolveTeams) then
+    log(ERROR, MODULE_NAME .. ": outpost knights raiding and archers moving in are off: the team table was not found")
+    O.raid, O.advance = false, false
+  end
   if O.raid then O.plans[K.KNIGHT].rest = K.JOB_RAID end
   O.plans[23] = { first = K.JOB_OVERWATCH, rest = K.JOB_OVERWATCH, share = 100 }
   G.ticks, G.updateTable, G.ballistaIdleDelay = nil, nil, nil
@@ -3227,6 +3278,9 @@ local function enable(self, config)
         log(ERROR, MODULE_NAME .. ": projectile standoff stays off: " .. rangeProblem)
       end
       hooks.registerHookCallback("afterInit", function()
+        -- Custom Projectiles fires only within the range its projectile file sets
+        local projectiles = modules["custom-projectiles"]
+        if projectiles and type(projectiles.getUnitRanges) == "function" then G.caps = projectiles:getUnitRanges() end
         local rebalancer = modules.rebalancer
         if rebalancer and type(rebalancer.getBowRanges) == "function" then
           G.bowRanges = rebalancer:getBowRanges()
@@ -3294,7 +3348,8 @@ local function enable(self, config)
       if not ok then log(ERROR, tostring(problem) .. "; outpost fire ballista targeting stays off") end
     end
   end
-  if not (O.defenders or O.growth or O.jobs or O.siege or O.join or O.retarget or O.waves or O.interval) then
+  if not (O.defenders or O.growth or O.jobs or O.siege or O.join or O.retarget or O.waves or O.interval
+      or O.mixed) then
     return
   end
   allocate()
