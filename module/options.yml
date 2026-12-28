@@ -95,7 +95,7 @@ options:
     display: UCP2Switch
     contents:
       type: boolean
-      value: true
+      value: false
     header: '{{siege_mixed}}'
   - url: outpost-control.siege.empty_leave
     name: outpost-control-siege-empty-leave

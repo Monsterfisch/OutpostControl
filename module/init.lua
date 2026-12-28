@@ -93,7 +93,7 @@ K.DEFAULTS = {
   waves = { exact = false, interval = false },
   growth = { enabled = false },
   jobs = { enabled = false, variation = 0, knights_raid = true, archers_advance = true },
-  siege = { enabled = false, mixed = true, empty_leave = true },
+  siege = { enabled = false, mixed = false, empty_leave = true },
   join = { enabled = false },
   retarget = { enabled = false },
   diagnostics = { log = false },
