@@ -40,6 +40,7 @@ K.SAVE_GROWTH = "growth.bin"      -- the size growth (buildings.bin keeps a 0 wh
 
 K.SAVE_INTERVAL = "interval.bin"
 K.SAVE_MIXED = "mixed.bin"        -- per outpost: troops since its last engine, which engine is next
+K.SAVE_ENGINES = "engines.bin"    -- per outpost: the troop its wave's engines wait in
 
 local templates = require("templates")
 
@@ -1974,11 +1975,11 @@ local function onDecide()
   end
 
   if job == K.JOB_RAID then
-    if kind == K.KNIGHT and raid(ai, t, owner, target, ux, uy, S) then
+    if kind == K.KNIGHT and O.raid and raid(ai, t, owner, target, ux, uy, S) then
       S.wait = 2
       return
     end
-    job = K.JOB_PATROL            -- nothing to reach: circle out of bow range until there is
+    job = K.JOB_PATROL            -- nothing to reach, or raiding off: circle out of bow range until there is
   end
 
   if job == K.JOB_OVERWATCH then
@@ -2248,6 +2249,14 @@ local function serialize(handle)
       end
     end
     handle:put(K.SAVE_MIXED, table.concat(mixed))
+    local engines = {}
+    for id, e in pairs(engineTroops) do
+      if waits(e) and isOutpost(id) then
+        engines[#engines + 1] = string.pack("<I2I4I2I4", id, rd32(building(id) + B.UID), e.id, e.uid)
+      end
+    end
+    table.sort(engines)
+    handle:put(K.SAVE_ENGINES, table.concat(engines))
   end
 end
 
@@ -2334,6 +2343,18 @@ local function deserialize(handle)
       if id > 0 and id < K.MAX_BUILDINGS and uid == rd32(building(id) + B.UID) then
         wr8(G.mixCount + id, count)
         wr8(G.mixCount + K.MAX_BUILDINGS + id, turn)
+      end
+    end
+  end
+  if G.mixCount and handle:exists(K.SAVE_ENGINES) then
+    local data = handle:get(K.SAVE_ENGINES)
+    local size = string.packsize("<I2I4I2I4")
+    for offset = 1, #data - size + 1, size do
+      local id, uid, t, tuid = string.unpack("<I2I4I2I4", data, offset)
+      local e = { id = t, uid = tuid }
+      if id > 0 and id < K.MAX_BUILDINGS and uid == rd32(building(id) + B.UID) and t > 0 and t < K.MAX_TRIBES
+          and waits(e) and rd32(tribe(t) + T.OWNER) == rd16(building(id) + B.OWNER) then
+        engineTroops[id] = e
       end
     end
   end
