@@ -17,7 +17,7 @@ jobs_group: Karakol dalgaları
 jobs_enabled: Karakol dalgalarına ayrı görevler ver
 jobs_enabled_tooltip: Birlikler karakol kontrolünde kaldıkları sürece rollerine göre gruplara ayrılır.
 jobs_knights_raid: "Karakol şövalyeleri akın yapar"
-jobs_knights_raid_tooltip: "Karakol dalgaları için ayrı görevler gerekir. Şövalyeler ulaşabildikleri düşman birliklerine ve binalara saldırır; surlara, kapılara ve kulelere saldırmaz. Ulaşılacak bir şey yoksa kalenin çevresinde dolanırlar. Birlikler binalardan önce gelir."
+jobs_knights_raid_tooltip: "Karakol dalgaları için ayrı görevler gerekir. Şövalyeler ulaşabildikleri düşman birliklerine saldırır; yalnızca birlik yoksa binalara yönelir, ancak surlara, kapılara veya kulelere saldırmaz. Bir kısmı önce yandan gelir. Ulaşılacak bir şey yoksa ulaşılana dek kalenin çevresinde dolanırlar."
 siege_enabled: Karakol kuşatma araçları yolda ateş eder
 siege_enabled_tooltip: Karakol kuşatma araçları rotaları üzerindeki hedeflere ateş etmek için durabilir.
 retarget_enabled: Karakol dalgaları sıradaki rakibe saldırır
@@ -34,9 +34,9 @@ map_editor: Harita düzenleyici
 cat_allies_outposts: Müttefikler ve karakollar
 cat_outpost_guards: Karakol muhafızları
 cat_outposts: Karakollar
-siege_mixed: "Siege engines join other troops' waves"
-siege_mixed_tooltip: "When an outpost sends siege engines and other troops, the engines no longer come in waves of their own: one engine (with its engineers) follows every 8 troops of a wave and takes up 4 places of the wave's size. An outpost that sends only siege engines keeps the game's own pace."
+siege_mixed: "Kuşatma araçları diğer birliklerin dalgalarına katılır"
+siege_mixed_tooltip: "Bir karakol kuşatma araçları ve başka birlikler gönderdiğinde araçlar artık kendi dalgalarında gelmez: bir dalgadaki her 8 birliğin ardından bir araç (mühendisleriyle birlikte) gelir ve dalga boyutunda 4 yer kaplar. Yalnızca kuşatma aracı gönderen bir karakol oyunun kendi temposunu korur."
 jobs_archers_advance: "Karakol okçuları ilerler"
-jobs_archers_advance_tooltip: "Karakol dalgaları için ayrı görevler gerekir. Nişancılar, açık bir kalenin içinde bile, ulaşılabilen en yakın düşman askerinin menziline girip ateş eder."
+jobs_archers_advance_tooltip: "Karakol dalgaları için ayrı görevler gerekir. Okçular, arbaletçiler ve sapancılar yol bulabildikleri en yakın düşman askerinin menziline yürür, açık bir kalenin içine de girer ve menzildeki her şeye ateş eder. Kapalı: en yakın sur veya binaya ok menzilinde beklerler."
 siege_empty_leave: "Karakolların taşsız kuşatma araçları kaybolur"
 siege_empty_leave_tooltip: "Son taşını atan bir karakol mancınığı veya trebuşesi, sahibinin yeniden dolduracak taşı yoksa yaklaşık 30 saniye sonra mürettebatıyla birlikte kaybolur. Aksi halde boş araçlar savaş alanında kalır ve her dalga yenilerini ekler."
